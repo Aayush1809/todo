@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript Logic & State Management: To-Do List</title>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-color: #1f2937;
+            --border-color: #e5e7eb;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 2rem 1rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .todo-container {
+            background-color: var(--card-bg);
+            width: 100%;
+            max-width: 500px;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.75rem;
+            text-align: center;
+            color: #111827;
+        }
+
+        /* Input Form */
+        .todo-form {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .todo-input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .todo-input:focus {
+            border-color: var(--primary-color);
+        }
+
+        .btn-add {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.2rem;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-add:hover {
+            background-color: var(--primary-hover);
+        }
+
+        /* Filters */
+        .filters {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .filter-btn {
+            background: none;
+            border: none;
+            color: #6b7280;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+
+        .filter-btn:hover {
+            color: var(--text-color);
+        }
+
+        .filter-btn.active {
+            color: var(--primary-color);
+            background-color: #eeebff;
+            font-weight: 600;
+        }
+
+        /* To-Do List Items */
+        .todo-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            background-color: #fafafa;
+            gap: 0.5rem;
+        }
+
+        .todo-item.completed .todo-text {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+
+        .todo-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex: 1;
+        }
+
+        .todo-checkbox {
+            width: 1.2rem;
+            height: 1.2rem;
+            cursor: pointer;
+            accent-color: var(--primary-color);
+        }
+
+        .todo-text {
+            font-size: 1rem;
+            word-break: break-all;
+        }
+
+        .edit-input {
+            flex: 1;
+            padding: 0.4rem;
+            border: 1px solid var(--primary-color);
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        /* Action Buttons */
+        .todo-actions {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            padding: 0.4rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .edit-btn { color: var(--primary-color); }
+        .edit-btn:hover { background-color: #f0fdf4; }
+        .save-btn { color: var(--success-color); font-weight: bold; }
+        .delete-btn { color: var(--danger-color); }
+        .delete-btn:hover { background-color: #fef2f2; }
+
+        .empty-state {
+            text-align: center;
+            color: #9ca3af;
+            margin-top: 1.5rem;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="todo-container">
+        <h1>Task Manager</h1>
+        
+        <form id="todoForm" class="todo-form">
+            <input type="text" id="todoInput" class="todo-input" placeholder="What needs to be done?" required autocomplete="off">
+            <button type="submit" class="btn-add">Add</button>
+        </form>
+
+        <div class="filters" id="filterContainer">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="active">Active</button>
+            <button class="filter-btn" data-filter="completed">Completed</button>
+        </div>
+
+        <ul id="todoList" class="todo-list"></ul>
+        <div id="emptyState" class="empty-state" style="display: none;">No tasks found.</div>
+    </div>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        // Application State initialized from localStorage or defaults to empty array
+        let todos = JSON.parse(localStorage.getItem('todos')) || [];
+        let currentFilter = 'all';
+
+        // DOM Elements
+        const todoForm = document.getElementById('todoForm');
+        const todoInput = document.getElementById('todoInput');
+        const todoList = document.getElementById('todoList');
+        const filterContainer = document.getElementById('filterContainer');
+        const emptyState = document.getElementById('emptyState');
+
+        // Save state to localStorage automatically
+        function saveToStorage() {
+            localStorage.setItem('todos', JSON.stringify(todos));
+        }
+
+        // --- CRUD & LOGIC OPERATIONS ---
+
+        // 1. Create Task
+        function addTodo(text) {
+            const newTodo = {
+                id: Date.now().toString(), // unique identifier
+                text: text.trim(),
+                completed: false,
+                isEditing: false
+            };
+            todos.push(newTodo);
+            saveToStorage();
+            render();
+        }
+
+        // 2. Update Task Status (Toggle Complete)
+        function toggleTodo(id) {
+            todos = todos.map(todo => 
+                todo.id === id ? { ...todo, completed: !todo.completed } : todo
+            );
+            saveToStorage();
+            render();
+        }
+
+        // 3. Update Task Content (Toggle Edit Mode / Save Text)
+        function toggleEditMode(id) {
+            todos = todos.map(todo => 
+                todo.id === id ? { ...todo, isEditing: !todo.isEditing } : todo
+            );
+            render();
+        }
+
+        function saveEdit(id, newText) {
+            if (!newText.trim()) {
+                deleteTodo(id); // Delete if text is cleared completely
+                return;
+            }
+            todos = todos.map(todo => 
+                todo.id === id ? { ...todo, text: newText.trim(), isEditing: false } : todo
+            );
+            saveToStorage();
+            render();
+        }
+
+        // 4. Delete Task
+        function deleteTodo(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            saveToStorage();
+            render();
+        }
+
+        // --- RENDER ENGINE (Dynamic DOM Manipulation) ---
+        function render() {
+            // Apply filtering logic to the state data
+            const filteredTodos = todos.filter(todo => {
+                if (currentFilter === 'active') return !todo.completed;
+                if (currentFilter === 'completed') return todo.completed;
+                return true; // 'all'
+            });
+
+            // Clear the existing DOM nodes inside list container
+            todoList.innerHTML = '';
+
+            // Handle empty state visibility
+            if (filteredTodos.length === 0) {
+                emptyState.style.display = 'block';
+            } else {
+                emptyState.style.display = 'none';
+            }
+
+            // Dynamically generate and append DOM nodes
+            filteredTodos.forEach(todo => {
+                const li = document.createElement('li');
+                li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+                li.dataset.id = todo.id; // embed state reference identifier into DOM
+
+                // Left element node assembly (Checkbox + Text or input text element)
+                const todoLeft = document.createElement('div');
+                todoLeft.className = 'todo-left';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'todo-checkbox';
+                checkbox.checked = todo.completed;
+                todoLeft.appendChild(checkbox);
+
+                if (todo.isEditing) {
+                    const editInput = document.createElement('input');
+                    editInput.type = 'text';
+                    editInput.className = 'edit-input';
+                    editInput.value = todo.text;
+                    todoLeft.appendChild(editInput);
+                } else {
+                    const span = document.createElement('span');
+                    span.className = 'todo-text';
+                    span.textContent = todo.text;
+                    todoLeft.appendChild(span);
+                }
+
+                // Right element node assembly (Action Buttons)
+                const todoActions = document.createElement('div');
+                todoActions.className = 'todo-actions';
+
+                if (todo.isEditing) {
+                    const saveBtn = document.createElement('button');
+                    saveBtn.className = 'action-btn save-btn';
+                    saveBtn.textContent = '💾';
+                    todoActions.appendChild(saveBtn);
+                } else {
+                    const editBtn = document.createElement('button');
+                    editBtn.className = 'action-btn edit-btn';
+                    editBtn.textContent = '✏️';
+                    todoActions.appendChild(editBtn);
+                }
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'action-btn delete-btn';
+                deleteBtn.textContent = '🗑️';
+                todoActions.appendChild(deleteBtn);
+
+                // Construct complete item layout row structural component
+                li.appendChild(todoLeft);
+                li.appendChild(todoActions);
+                todoList.appendChild(li);
+            });
+        }
+
+        // --- EVENT HANDLERS & DELEGATION ---
+
+        // Handle submission to trigger the Create action
+        todoForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (todoInput.value.trim()) {
+                addTodo(todoInput.value);
+                todoInput.value = '';
+            }
+        });
+
+        // Event Delegation setup on standard List element container to catch element interactions safely
+        todoList.addEventListener('click', (e) => {
+            const target = e.target;
+            const itemElement = target.closest('.todo-item');
+            if (!itemElement) return;
+            
+            const todoId = itemElement.dataset.id;
+
+            // Checked item matching conditional routines
+            if (target.classList.contains('todo-checkbox')) {
+                toggleTodo(todoId);
+            } 
+            else if (target.classList.contains('edit-btn')) {
+                toggleEditMode(todoId);
+                // focus on input field dynamically immediately right after rendering updates complete
+                itemElement.querySelector('.edit-input').focus();
+            } 
+            else if (target.classList.contains('save-btn')) {
+                const updatedText = itemElement.querySelector('.edit-input').value;
+                saveEdit(todoId, updatedText);
+            } 
+            else if (target.classList.contains('delete-btn')) {
+                deleteTodo(todoId);
+            }
+        });
+
+        // Event Listener targeting inline submission within individual updates fields (Enter key submission standard feature)
+        todoList.addEventListener('keydown', (e) => {
+            if (e.target.classList.contains('edit-input') && e.key === 'Enter') {
+                const itemElement = e.target.closest('.todo-item');
+                const todoId = itemElement.dataset.id;
+                saveEdit(todoId, e.target.value);
+            }
+        });
+
+        // Filtering event delegation handler element setup logic routine
+        filterContainer.addEventListener('click', (e) => {
+            if (e.target.classList.contains('filter-btn')) {
+                // UI Visual State adjustment update cycle execution
+                document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+
+                // Data Filter evaluation mapping adjustment logic trigger execution phase cycle
+                currentFilter = e.target.dataset.filter;
+                render();
+            }
+        });
+
+        // Initial setup execution phase render call setup sequence processing initial values
+        render();
+    </script>
+</body>
+</html>
